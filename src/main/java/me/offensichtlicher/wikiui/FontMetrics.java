@@ -1,4 +1,4 @@
-package net.totorix.wikiui;
+package me.offensichtlicher.wikiui;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;

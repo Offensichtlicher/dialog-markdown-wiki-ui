@@ -1,4 +1,4 @@
-package net.totorix.wikiui;
+package me.offensichtlicher.wikiui;
 
 import net.kyori.adventure.text.format.TextColor;
 

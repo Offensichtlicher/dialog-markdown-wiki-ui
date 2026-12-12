@@ -1,4 +1,4 @@
-package net.totorix.wikiui;
+package me.offensichtlicher.wikiui;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import io.papermc.paper.command.brigadier.Commands;
@@ -15,7 +15,7 @@ import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.totorix.wikiui.Markdown.Page;
+import me.offensichtlicher.wikiui.Markdown.Page;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;

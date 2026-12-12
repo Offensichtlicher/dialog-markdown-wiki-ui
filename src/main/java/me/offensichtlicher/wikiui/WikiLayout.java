@@ -1,4 +1,4 @@
-package net.totorix.wikiui;
+package me.offensichtlicher.wikiui;
 
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
@@ -9,9 +9,9 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.ShadowColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import net.totorix.wikiui.Markdown.Block;
-import net.totorix.wikiui.Markdown.Page;
-import net.totorix.wikiui.Markdown.Span;
+import me.offensichtlicher.wikiui.Markdown.Block;
+import me.offensichtlicher.wikiui.Markdown.Page;
+import me.offensichtlicher.wikiui.Markdown.Span;
 
 import java.util.ArrayList;
 import java.util.List;

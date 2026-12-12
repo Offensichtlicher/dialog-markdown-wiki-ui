@@ -4,7 +4,7 @@ plugins {
     id("de.eldoria.plugin-yml.paper") version "0.9.0"
 }
 
-group = "net.totorix"
+group = "me.offensichtlicher"
 version = "1.0.0"
 
 repositories {
@@ -34,7 +34,7 @@ paper {
     name = "WikiUI"
     main = "net.totorix.wikiui.WikiPlugin"
     apiVersion = "1.21"
-    authors = listOf("Totorix")
+    authors = listOf("Claude")
     description = "Markdown-Wiki als Dialog mit vertikalen Tabs"
     foliaSupported = false
 }
