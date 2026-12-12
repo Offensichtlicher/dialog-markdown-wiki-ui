@@ -1,0 +1,7 @@
+.gradle/
+build/
+run/
+.idea/
+*.iml
+# Fremd-Jar (CraftEngine) für runServer, nicht weiterverbreiten
+libs/

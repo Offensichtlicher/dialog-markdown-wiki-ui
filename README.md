@@ -1,0 +1,73 @@
+# wiki-ui
+
+Ein Paper-Plugin, das ein Server-Wiki direkt im Spiel anzeigt. `/wiki` öffnet ein Fenster mit Tabs links und der
+Seite rechts. Die Seiten sind Markdown-Dateien im Plugin-Ordner.
+
+![Das Wiki im Spiel](docs/screenshot.png)
+
+- Jede `.md`-Datei wird ein Tab.
+- Links springen zu anderen Seiten oder öffnen eine URL, etwa den Discord.
+- Spieler brauchen keinen Mod. Das Fenster ist ein Vanilla-Dialog, Rahmen und Tabs kommen aus einem Resource Pack.
+- `/wiki reload` lädt geänderte Seiten ohne Neustart.
+
+## Voraussetzungen
+
+- Paper 26.2
+- [CraftEngine](https://github.com/Xiao-MoMi/craft-engine), liefert das Resource Pack an die Spieler aus
+
+## Installation
+
+1. `./gradlew build` ausführen und das Jar aus `build/libs/` nach `plugins/` legen.
+2. `src/main/craftengine/wiki-ui` nach `plugins/CraftEngine/resources/wiki-ui` kopieren.
+3. Server starten. Beim ersten Start legt das Plugin drei Beispielseiten in `plugins/WikiUI/pages/` an.
+
+## Befehle
+
+| Befehl          | Wirkung                                         |
+|-----------------|-------------------------------------------------|
+| `/wiki`         | öffnet das Wiki auf der ersten Seite            |
+| `/wiki <seite>` | öffnet eine bestimmte Seite                     |
+| `/wiki reload`  | lädt alle Seiten neu (Permission `wiki.reload`) |
+
+## Seiten schreiben
+
+Der Dateiname ist die Seiten-ID, die in Links und in `/wiki <seite>` verwendet wird. Erlaubt sind `a-z 0-9 _ - .`;
+Großbuchstaben werden kleingeschrieben, andere Namen überspringt das Plugin.
+
+```markdown
+---
+tab-title: Freunde
+order: 2              # optional, sonst sortiert nach Dateiname
+---
+
+# Überschrift 1
+## Überschrift 2
+### Überschrift 3
+- Aufzählung
+1. nummeriert
+Text mit **fett** und [Link](andere-seite.md) oder [Discord](https://discord.gg/…)
+```
+
+Jede Markdown-Zeile wird eine Zeile im Wiki. Zu lange Zeilen werden umbrochen, aufeinanderfolgende Zeilen aber nicht
+zu Absätzen zusammengefügt.
+
+
+## Entwicklung
+
+`./gradlew runServer` startet einen Testserver mit Paper 26.2 und `online-mode=false`. Er spiegelt das Pack nach
+`run/plugins/CraftEngine/resources/wiki-ui`. CraftEngine ist nicht im Repo: Das Paper-Plugin-Jar herunterladen und
+nach `libs/` legen. Der erwartete Dateiname steht in `gradle.properties`. Beim ersten Start die EULA in
+`run/eula.txt` akzeptieren. Lädt der Client das Pack nicht, in `run/plugins/CraftEngine/config.yml`
+`self-host.ip: localhost` setzen.
+
+Texturen, `font/ui.json` und `src/main/resources/vanilla-widths.txt` erzeugt `tools/gen_assets.py`. Die Ergebnisse liegen
+im Repo, neu erzeugen muss man sie nur, wenn sich das Aussehen ändert. Dafür braucht man Pillow und das Minecraft-Client-Jar
+26.2 (für die Zeichenbreiten), z.B. aus `.minecraft/versions/26.2/26.2.jar`:
+
+```
+python3 -I tools/gen_assets.py <pfad/zum/minecraft-client-26.2.jar>
+```
+
+## Lizenz
+
+Code und eigene Grafiken: [MIT](LICENSE). Minecraft-Schriftdaten gehören Mojang und fallen nicht darunter.
