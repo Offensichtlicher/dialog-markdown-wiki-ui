@@ -10,11 +10,13 @@ version = "1.0.0"
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://repo.extendedclip.com/releases/")
 }
 
 dependencies {
     // Ziel ist 26.2.x, nicht 26.3
     compileOnly("io.papermc.paper:paper-api:26.2.build.92-stable")
+    compileOnly("me.clip:placeholderapi:2.12.3") // optional, siehe serverDependencies
 
     testImplementation("io.papermc.paper:paper-api:26.2.build.92-stable")
     testImplementation(platform("org.junit:junit-bom:5.13.4"))
@@ -37,6 +39,13 @@ paper {
     authors = listOf("Claude")
     description = "Markdown-Wiki als Dialog mit vertikalen Tabs"
     foliaSupported = false
+    serverDependencies {
+        register("PlaceholderAPI") {
+            required = false
+            load = net.minecrell.pluginyml.paper.PaperPluginDescription.RelativeLoadOrder.BEFORE
+            joinClasspath = true // ohne sieht ein Paper-Plugin die Klassen anderer Plugins nicht
+        }
+    }
     permissions {
         register("wiki.reload") {
             description = "Erlaubt /wiki reload"

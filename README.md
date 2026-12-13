@@ -14,6 +14,7 @@ Seite rechts. Die Seiten sind Markdown-Dateien im Plugin-Ordner.
 
 - Paper 26.2
 - [CraftEngine](https://github.com/Xiao-MoMi/craft-engine), liefert das Resource Pack an die Spieler aus
+- optional [PlaceholderAPI](https://placeholderapi.com), für [Platzhalter](#platzhalter) in den Seiten
 
 ## Installation
 
@@ -70,6 +71,22 @@ Jede Markdown-Zeile wird eine Zeile im Wiki. Zu lange Zeilen werden umbrochen, a
 zu Absätzen zusammengefügt. Ein einzelnes Wort, das breiter als das Panel ist (z.B. eine lange URL), wird zeichenweise
 umbrochen. Ein ungültiger `order`-Wert sortiert die Seite ans Ende.
 
+### Platzhalter
+
+Ist [PlaceholderAPI](https://placeholderapi.com) installiert, werden `%…%`-Platzhalter beim Öffnen für den Spieler
+eingesetzt, der das Wiki ansieht:
+
+```markdown
+Hallo %player_name%, du bist gerade in %player_world%.
+[Deine Statistik](https://stats.example/u/%player_name%)
+```
+
+Das gilt im Seitentext und in Link-Zielen mit `http(s)://`. Titel (`tab-title`), Commands, Tooltips und Links auf andere
+Seiten bleiben, wie sie sind. Werte erscheinen ohne Farbe, und Markdown in einem Wert wird nicht ausgewertet: Ein
+Spielername wird also nie zu einem Link. Ohne PlaceholderAPI bleibt der Text unverändert stehen.
+
+Seiten ohne Platzhalter baut das Plugin einmal pro `/wiki reload`, Seiten mit Platzhaltern bei jedem Öffnen neu. Wie
+schnell das geht, hängt vor allem von den Erweiterungen hinter den Platzhaltern ab.
 
 ## Entwicklung
 

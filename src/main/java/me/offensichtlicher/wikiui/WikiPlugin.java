@@ -12,7 +12,6 @@ import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import io.papermc.paper.registry.set.RegistrySet;
-import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -29,8 +28,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,8 +39,14 @@ public final class WikiPlugin extends JavaPlugin implements Listener {
 
     private static final List<String> SAMPLE_PAGES = List.of("uebersicht.md", "freunde.md", "regeln.md");
 
-    /** Seiten-ID → fertig gerenderter Dialogtext, in Tab-Reihenfolge; einmal pro Reload gebaut. */
-    private volatile Map<String, Component> rendered = Map.of();
+    /**
+     * Stand eines Reloads: Seiten in Tab-Reihenfolge und Seiten-ID → fertig gerenderter Dialogtext. Seiten mit Platzhaltern
+     * fehlen in {@code cached} und werden in {@link #open} pro Spieler gebaut.
+     */
+    private record Wiki(List<Page> pages, WikiLayout layout, Map<String, Component> cached) {
+    }
+
+    private volatile Wiki wiki = new Wiki(List.of(), null, Map.of());
 
     @Override
     public void onEnable() {
@@ -61,7 +66,7 @@ public final class WikiPlugin extends JavaPlugin implements Listener {
                                 .executes(ctx -> {
                                     try {
                                         reload();
-                                        ctx.getSource().getSender().sendMessage(Component.text(rendered.size() + " Wiki-Seiten geladen", NamedTextColor.GREEN));
+                                        ctx.getSource().getSender().sendMessage(Component.text(wiki.pages().size() + " Wiki-Seiten geladen", NamedTextColor.GREEN));
                                     } catch (IOException | RuntimeException e) {
                                         getSLF4JLogger().error("Wiki konnte nicht neu geladen werden", e);
                                         ctx.getSource().getSender().sendMessage(Component.text("Fehler: " + e.getMessage(), NamedTextColor.RED));
@@ -70,7 +75,7 @@ public final class WikiPlugin extends JavaPlugin implements Listener {
                                 }))
                         .then(Commands.argument("seite", StringArgumentType.word())
                                 .suggests((ctx, b) -> {
-                                    rendered.keySet().forEach(b::suggest);
+                                    wiki.pages().forEach(p -> b.suggest(p.id()));
                                     return b.buildFuture();
                                 })
                                 .executes(ctx -> openFor(ctx.getSource(), StringArgumentType.getString(ctx, "seite"))))
@@ -108,9 +113,11 @@ public final class WikiPlugin extends JavaPlugin implements Listener {
         }
         loaded.sort(Comparator.comparingInt(Page::order).thenComparing(Page::id));
         WikiLayout layout = new WikiLayout(fm);
-        Map<String, Component> out = new LinkedHashMap<>();
-        for (Page p : loaded) out.put(p.id(), layout.render(loaded, p));
-        rendered = Collections.unmodifiableMap(out);
+        // ohne PAPI blieben Platzhalter ohnehin wörtlich stehen, pro Spieler neu zu rendern würde nichts ändern
+        boolean papi = getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
+        Map<String, Component> cached = new HashMap<>();
+        for (Page p : loaded) if (!papi || !Markdown.hasPlaceholders(p)) cached.put(p.id(), layout.render(loaded, p));
+        wiki = new Wiki(List.copyOf(loaded), layout, Collections.unmodifiableMap(cached));
     }
 
     @EventHandler
@@ -130,18 +137,21 @@ public final class WikiPlugin extends JavaPlugin implements Listener {
         return open(player, pageId);
     }
 
-    private int open(Audience viewer, String pageId) {
-        Map<String, Component> all = rendered;
+    private int open(Player viewer, String pageId) {
+        Wiki w = wiki; // einmal lesen: Seiten, Layout und Cache stammen so aus demselben Reload
         if (viewer == null) return 0;
-        if (all.isEmpty()) {
+        if (w.pages().isEmpty()) {
             viewer.sendMessage(Component.text("Das Wiki ist gerade nicht verfügbar.", NamedTextColor.RED));
             return 0;
         }
-        Component body = pageId == null ? all.values().iterator().next() : all.get(pageId.toLowerCase());
-        if (body == null) {
+        String id = pageId == null ? w.pages().getFirst().id() : pageId.toLowerCase();
+        Page page = w.pages().stream().filter(p -> p.id().equals(id)).findFirst().orElse(null);
+        if (page == null) {
             viewer.sendMessage(Component.text("Unbekannte Wiki-Seite: " + pageId, NamedTextColor.RED));
             return 0;
         }
+        Component cached = w.cached().get(id);
+        Component body = cached != null ? cached : w.layout().render(w.pages(), page, s -> Papi.apply(viewer, s));
         viewer.showDialog(Dialog.create(b -> b.empty()
                 .base(DialogBase.builder(Component.text("Wiki", NamedTextColor.GRAY))
                         .canCloseWithEscape(true)
