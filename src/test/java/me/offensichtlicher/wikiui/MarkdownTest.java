@@ -1,0 +1,57 @@
+package me.offensichtlicher.wikiui;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.function.UnaryOperator;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class MarkdownTest {
+
+    @Test
+    void detectsOnlyRealPlaceholders() {
+        assertFalse(Markdown.hasPlaceholders(Markdown.parse("x", "50 % bis 100 %")));
+        assertFalse(Markdown.hasPlaceholders(Markdown.parse("x", "50% bis 100%")));
+        assertFalse(Markdown.hasPlaceholders(Markdown.parse("x", "%player%")));
+        assertTrue(Markdown.hasPlaceholders(Markdown.parse("x", "Bis 100% %player_name%")));
+        assertTrue(Markdown.hasPlaceholders(Markdown.parse("x", "[Profil](https://stats.example/u/%player_name%)")));
+    }
+
+    @Test
+    void titleCommandsTooltipsAndPageLinksStayStatic() {
+        assertFalse(Markdown.hasPlaceholders(Markdown.parse("x", "---\ntab-title: Hallo %player_name%\n---\nText")));
+        assertFalse(Markdown.hasPlaceholders(Markdown.parse("x", "[Msg](/msg %player_name% hi \"Hallo %player_name%\")")));
+        assertFalse(Markdown.hasPlaceholders(Markdown.parse("x", "[Seite](%player_name%.md)")));
+    }
+
+    @Test
+    void fillReplacesEachPlaceholderAndCleansOnlyTheValue() {
+        assertEquals("Q&A Rot", Markdown.fill("Q&A %x_y%", s -> "&cRot"));
+        assertEquals("Bis 100% Max", Markdown.fill("Bis 100% %player_name%", s -> "Max"));
+        assertEquals("Gold!", Markdown.fill("%a_b%", s -> "§x§f§f§a§a§0§0Gold&#FFAA00!"));
+        assertEquals("zwei Zeilen", Markdown.fill("%a_b%", s -> "zwei\nZeilen"));
+        assertEquals("ok", Markdown.fill("%player_name%", s -> s.equals("%player_name%") ? "ok" : "falsch"));
+    }
+
+    @Test
+    void valuesAreInsertedLiterallyAndNeverExpandedAgain() {
+        assertEquals("5$ \\o/", Markdown.fill("%a_b%", s -> "5$ \\o/"));
+        assertEquals("%c_d% X", Markdown.fill("%a_b% %c_d%", s -> s.equals("%a_b%") ? "%c_d%" : "X"));
+        assertEquals("%unbekannt_x%", Markdown.fill("%unbekannt_x%", UnaryOperator.identity()));
+    }
+
+    @Test
+    void valuesCannotAddLinksBoldOrBlocks() {
+        Markdown.Page p = Markdown.parse("x", "- %a_b% und [Profil](https://stats.example/u/%player_name%)");
+        Markdown.Block b = Markdown.resolve(p.blocks().getFirst(),
+                s -> s.equals("%a_b%") ? "**fett** [x](https://evil.example)\n# Kopf" : "Max");
+        assertEquals("**fett** [x](https://evil.example) # Kopf und ", b.spans().get(0).text());
+        assertNull(b.spans().get(0).link());
+        assertFalse(b.spans().get(0).bold());
+        assertEquals("https://stats.example/u/Max", b.spans().get(1).link());
+        assertEquals(p.blocks().getFirst().prefix(), b.prefix());
+    }
+}

@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -47,6 +48,10 @@ final class Markdown {
 
     // shortcut: Ziel darf kein ")" oder '"' enthalten, Tooltip kein '"' (in MiniMessage-Argumenten ' nehmen); reicht für Seiten, URLs und Commands
     private static final Pattern INLINE = Pattern.compile("\\*\\*(.+?)\\*\\*|\\[(.+?)]\\(([^)\"]+?)(?:\\s+\"([^\"]*)\")?\\)");
+    /** Ein PlaceholderAPI-Platzhalter nach PAPIs eigener Regel: kein Leerzeichen vor dem ersten "_" ("50% bis 100%" ist keiner). */
+    static final Pattern PLACEHOLDER = Pattern.compile("%[^%\\s_]+_[^%]*%");
+    private static final Pattern COLOR_CODE = Pattern.compile("(?i)[§&](?:#[0-9a-f]{6}|[0-9a-fk-orx])");
+    private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
     private static final Pattern ORDERED = Pattern.compile("^(\\d+)[.)]\\s+(.*)");
     private static final Pattern COMMENT = Pattern.compile("\\s+#.*$");
 
@@ -124,6 +129,33 @@ final class Markdown {
         String file = href.substring(href.lastIndexOf('/') + 1);
         String id = pageId(file);
         return id != null ? id : file.toLowerCase(Locale.ROOT);
+    }
+
+    /** Platzhalter zählen nur im Text und in URLs; Titel, Commands, Tooltips und Seiten-Links bleiben wörtlich. */
+    static boolean hasPlaceholders(Page page) {
+        return page.blocks().stream().flatMap(b -> b.spans().stream()).anyMatch(s ->
+                PLACEHOLDER.matcher(s.text()).find() || s.link() != null && isUrl(s.link()) && PLACEHOLDER.matcher(s.link()).find());
+    }
+
+    /** Setzt Werte erst nach dem Parsen ein: ein Wert wie "[x](https://…)" bleibt so Text und wird kein Link. */
+    static Block resolve(Block block, UnaryOperator<String> value) {
+        List<Span> spans = block.spans().stream().map(s -> new Span(fill(s.text(), value), s.color(), s.bold(),
+                // shortcut: Werte in URLs werden nicht kodiert (Leerzeichen, ?, &); bei Bedarf URLEncoder pro Wert
+                s.link() != null && isUrl(s.link()) ? fill(s.link(), value) : s.link(), s.hover())).toList();
+        return new Block(block.prefix(), spans);
+    }
+
+    /**
+     * Gibt jeden Platzhalter einzeln an {@code value} und setzt das Ergebnis wörtlich ein, ohne es erneut zu durchsuchen.
+     * Bereinigt wird nur der Wert, damit Autorentext wie "Q&A" heil bleibt.
+     */
+    static String fill(String text, UnaryOperator<String> value) {
+        return PLACEHOLDER.matcher(text).replaceAll(m -> Matcher.quoteReplacement(clean(value.apply(m.group()))));
+    }
+
+    /** Werte sind reiner Text: keine Farbcodes, keine Zeilenumbrüche, die das Pixelraster zerreißen. */
+    private static String clean(String value) {
+        return CONTROL.matcher(COLOR_CODE.matcher(value).replaceAll("")).replaceAll(" ");
     }
 
     static boolean isCommand(String link) {
