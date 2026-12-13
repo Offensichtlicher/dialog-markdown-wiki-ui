@@ -324,6 +324,16 @@ class WikiLayoutTest {
         assertLinesExact(List.of(p), p);
     }
 
+    /** Ohne PlaceholderAPI würde Neurendern nichts ändern; mit PAPI muss jede Seite mit Platzhalter pro Spieler gebaut werden. */
+    @Test
+    void onlyPagesWithPlaceholdersSkipTheCacheAndOnlyWithPlaceholderApi() {
+        Markdown.Page fix = Markdown.parse("fix", "Text"), dyn = Markdown.parse("dyn", "Hallo %player_name%");
+        List<Markdown.Page> pages = List.of(fix, dyn);
+        WikiLayout layout = new WikiLayout(fm);
+        assertEquals(java.util.Set.of("fix"), WikiPlugin.prerender(pages, layout, true).keySet());
+        assertEquals(java.util.Set.of("fix", "dyn"), WikiPlugin.prerender(pages, layout, false).keySet());
+    }
+
     /** Tabs und Seitenlinks klicken als wikiui:<seiten-id>; genau darauf hört WikiPlugin.onCustomClick. */
     @Test
     void pageClicksCarryThePageIdAsKey() {

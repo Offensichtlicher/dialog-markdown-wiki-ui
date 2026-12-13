@@ -31,6 +31,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -113,11 +114,16 @@ public final class WikiPlugin extends JavaPlugin implements Listener {
         }
         loaded.sort(Comparator.comparingInt(Page::order).thenComparing(Page::id));
         WikiLayout layout = new WikiLayout(fm);
-        // ohne PAPI blieben Platzhalter ohnehin wörtlich stehen, pro Spieler neu zu rendern würde nichts ändern
         boolean papi = getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
+        wiki = new Wiki(List.copyOf(loaded), layout, prerender(loaded, layout, papi));
+    }
+
+    /** Baut jede Seite vorab, die nicht pro Spieler gebaut werden muss; Seiten mit Platzhaltern fehlen, solange PAPI läuft. */
+    static Map<String, Component> prerender(List<Page> pages, WikiLayout layout, boolean papi) {
+        // ohne PAPI blieben Platzhalter ohnehin wörtlich stehen, pro Spieler neu zu rendern würde nichts ändern
         Map<String, Component> cached = new HashMap<>();
-        for (Page p : loaded) if (!papi || !Markdown.hasPlaceholders(p)) cached.put(p.id(), layout.render(loaded, p));
-        wiki = new Wiki(List.copyOf(loaded), layout, Collections.unmodifiableMap(cached));
+        for (Page p : pages) if (!papi || !Markdown.hasPlaceholders(p)) cached.put(p.id(), layout.render(pages, p));
+        return Collections.unmodifiableMap(cached);
     }
 
     @EventHandler
@@ -144,7 +150,7 @@ public final class WikiPlugin extends JavaPlugin implements Listener {
             viewer.sendMessage(Component.text("Das Wiki ist gerade nicht verfügbar.", NamedTextColor.RED));
             return 0;
         }
-        String id = pageId == null ? w.pages().getFirst().id() : pageId.toLowerCase();
+        String id = pageId == null ? w.pages().getFirst().id() : pageId.toLowerCase(Locale.ROOT);
         Page page = w.pages().stream().filter(p -> p.id().equals(id)).findFirst().orElse(null);
         if (page == null) {
             viewer.sendMessage(Component.text("Unbekannte Wiki-Seite: " + pageId, NamedTextColor.RED));
