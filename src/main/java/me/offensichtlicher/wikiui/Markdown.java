@@ -58,6 +58,8 @@ final class Markdown {
     private static final int MAX_VALUE = 256;
     private static final Pattern ORDERED = Pattern.compile("^(\\d+)[.)]\\s+(.*)");
     private static final Pattern COMMENT = Pattern.compile("\\s+#.*$");
+    private static final Pattern QUOTED = Pattern.compile("([\"'])(.*?)\\1(?:\\s+#.*)?");
+    private static final System.Logger LOG = System.getLogger("WikiUI");
 
     static Page parse(String id, String source) {
         List<String> lines = new ArrayList<>(source.replace("\r", "").lines().toList());
@@ -68,8 +70,11 @@ final class Markdown {
             if (end < lines.size()) {
                 for (String l : lines.subList(1, end)) {
                     int colon = l.indexOf(':');
-                    // " # ..." ist wie in YAML ein Kommentar (so steht es auch im README-Beispiel)
-                    if (colon > 0) meta.put(l.substring(0, colon).strip(), COMMENT.matcher(l.substring(colon + 1)).replaceFirst("").strip());
+                    if (colon <= 0) continue;
+                    // wie in YAML: " # ..." ist ein Kommentar, außer innerhalb von "..." oder '...'
+                    String value = l.substring(colon + 1);
+                    Matcher quoted = QUOTED.matcher(value.strip());
+                    meta.put(l.substring(0, colon).strip(), quoted.matches() ? quoted.group(2) : COMMENT.matcher(value).replaceFirst("").strip());
                 }
                 lines = new ArrayList<>(lines.subList(end + 1, lines.size()));
             }
@@ -143,9 +148,9 @@ final class Markdown {
 
     /** Setzt Werte erst nach dem Parsen ein: ein Wert wie "[x](https://…)" bleibt so Text und wird kein Link. */
     static Block resolve(Block block, UnaryOperator<String> value) {
-        // Paper macht aus dem Link beim Dialogbau eine URI: ein wörtliches "%player_name%" oder "Max Mustermann" würfe dort,
-        // die Seite ginge nie auf. Kodiert kann ein Wert außerdem weder Pfad noch Query umschreiben.
-        UnaryOperator<String> urlValue = t -> URLEncoder.encode(clean(value.apply(t)), StandardCharsets.UTF_8).replace("+", "%20");
+        // Adventure prüft URLs schon in ClickEvent.openUrl: ein wörtliches "%player_name%" oder "Max Mustermann" kostete sonst
+        // den Link. Kodiert kann ein Wert außerdem weder Pfad noch Query umschreiben.
+        UnaryOperator<String> urlValue = t -> URLEncoder.encode(clean(apply(value, t)), StandardCharsets.UTF_8).replace("+", "%20");
         List<Span> spans = block.spans().stream().map(s -> new Span(fill(s.text(), value), s.color(), s.bold(),
                 s.link() != null && isUrl(s.link()) ? replace(s.link(), urlValue) : s.link(), s.hover())).toList();
         return new Block(block.prefix(), spans);
@@ -156,7 +161,17 @@ final class Markdown {
      * Bereinigt wird nur der Wert, damit Autorentext wie "Q&A" heil bleibt.
      */
     static String fill(String text, UnaryOperator<String> value) {
-        return replace(text, t -> clean(value.apply(t)));
+        return replace(text, t -> clean(apply(value, t)));
+    }
+
+    /** Wirft eine fremde Erweiterung, bleibt der Platzhalter stehen, statt die ganze Seite mitzunehmen. */
+    private static String apply(UnaryOperator<String> value, String placeholder) {
+        try {
+            return value.apply(placeholder);
+        } catch (RuntimeException e) {
+            LOG.log(System.Logger.Level.WARNING, "Platzhalter " + placeholder + " fehlgeschlagen", e);
+            return placeholder;
+        }
     }
 
     private static String replace(String text, UnaryOperator<String> value) {

@@ -78,4 +78,24 @@ class MarkdownTest {
         assertEquals(256, Markdown.fill("%a_b%", s -> "😀".repeat(300)).codePoints().count());
         assertEquals("kurz", Markdown.fill("%a_b%", s -> "kurz"));
     }
+
+    /** Fremde Erweiterungen können werfen; dann bleibt der Platzhalter stehen, statt die Seite mitzunehmen. */
+    @Test
+    void aFailingExpansionKeepsThePlaceholder() {
+        UnaryOperator<String> broken = s -> {
+            throw new IllegalStateException("Datenbank weg");
+        };
+        assertEquals("Rang: %vault_rank%", Markdown.fill("Rang: %vault_rank%", broken));
+        Markdown.Block b = Markdown.parse("x", "[Profil](https://stats.example/u/%player_name%)").blocks().getFirst();
+        String link = Markdown.resolve(b, broken).spans().getFirst().link();
+        assertDoesNotThrow(() -> URI.create(link), link);
+    }
+
+    @Test
+    void frontMatterValuesMayBeQuotedLikeYaml() {
+        Markdown.Page p = Markdown.parse("x", "---\ntab-title: \"Kanal #1\" # Kommentar\norder: '2'\n---\nText");
+        assertEquals("Kanal #1", p.title());
+        assertEquals(2, p.order());
+        assertEquals("Regeln", Markdown.parse("x", "---\ntab-title: Regeln # Kommentar\n---\n").title());
+    }
 }
