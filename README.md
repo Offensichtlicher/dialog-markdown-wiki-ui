@@ -14,6 +14,7 @@ Seite rechts. Die Seiten sind Markdown-Dateien im Plugin-Ordner.
 
 - Paper 26.2
 - [CraftEngine](https://github.com/Xiao-MoMi/craft-engine), liefert das Resource Pack an die Spieler aus
+- optional [PlaceholderAPI](https://placeholderapi.com), für [Platzhalter](#platzhalter) in den Seiten
 
 ## Installation
 
@@ -64,12 +65,33 @@ alle Links, nicht nur für Commands. Ohne Tooltip zeigt der Hover das Ziel selbs
 ```
 
 Im Ziel sind `)` und `"` nicht erlaubt, im Tooltip kein `"`. Für Argumente von MiniMessage-Tags `'` verwenden.
+Eine URL mit Leerzeichen oder einem einzelnen `%` ist ungültig und bleibt ohne Klick; Leerzeichen als `%20` schreiben.
 MiniMessage wirkt nur im Tooltip, nicht im Seitentext, weil das Layout jedes Wort pixelgenau vermisst.
 
 Jede Markdown-Zeile wird eine Zeile im Wiki. Zu lange Zeilen werden umbrochen, aufeinanderfolgende Zeilen aber nicht
 zu Absätzen zusammengefügt. Ein einzelnes Wort, das breiter als das Panel ist (z.B. eine lange URL), wird zeichenweise
 umbrochen. Ein ungültiger `order`-Wert sortiert die Seite ans Ende.
 
+### Platzhalter
+
+Ist [PlaceholderAPI](https://placeholderapi.com) installiert, werden `%…%`-Platzhalter beim Öffnen für den Spieler
+eingesetzt, der das Wiki ansieht. Die Erweiterungen dazu lädt man über PlaceholderAPI nach, für `%player_…%` etwa mit
+`/papi ecloud download Player`.
+
+```markdown
+Hallo %player_name%, du bist gerade in %player_world%.
+[Deine Statistik](https://stats.example/u/%player_name%)
+```
+
+Das gilt im Seitentext und in Link-Zielen mit `http(s)://`. Titel (`tab-title`), Commands, Tooltips und Links auf andere
+Seiten bleiben, wie sie sind. Werte erscheinen ohne Farbe, und Markdown in einem Wert wird nicht ausgewertet: Ein
+Spielername wird also nie zu einem Link. In Link-Zielen wird der Wert URL-kodiert (`Max Mustermann` →
+`Max%20Mustermann`). Werte über 256 Zeichen werden abgeschnitten. Ohne PlaceholderAPI bleibt der Text unverändert
+stehen. Zeichen, die das Plugin nicht vermessen kann, wie Icons aus anderen Resource Packs oder Emoji, schätzt es. Steht
+so ein Zeichen in einem Wert, kann die Zeile ein paar Pixel verrutschen.
+
+Seiten ohne Platzhalter baut das Plugin einmal pro `/wiki reload`, Seiten mit Platzhaltern bei jedem Öffnen neu. Wie
+schnell das geht, hängt vor allem von den Erweiterungen hinter den Platzhaltern ab.
 
 ## Entwicklung
 

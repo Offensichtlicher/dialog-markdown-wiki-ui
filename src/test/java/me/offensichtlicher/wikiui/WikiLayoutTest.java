@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,9 +45,28 @@ class WikiLayoutTest {
         assertLinesExact(List.of(p), p);
     }
 
-    /** Rechnet jede Zeile so nach, wie der Client den Cursor bewegt; liefert die Zeilenzahl. */
+    @Test
+    void placeholderValuesChangeWrapAndHeightButNeverTheLineWidth() {
+        Markdown.Page a = Markdown.parse("a", "A"), c = Markdown.parse("c", "C");
+        Markdown.Page p = Markdown.parse("p", "Hallo %player_name%, willkommen!");
+        List<Markdown.Page> pages = List.of(a, p, c);
+        int rowsShort = assertLinesExact(pages, p, s -> "Max");
+        int rowsLong = assertLinesExact(pages, p, s -> "Sehr langer Name ".repeat(30));
+        assertTrue(rowsLong > rowsShort, rowsShort + " vs " + rowsLong);
+        assertLinesExact(pages, p, s -> "");
+        assertLinesExact(pages, p, s -> "X".repeat(200)); // ein Wort breiter als das Panel
+        List<String> lines = plainLines(new WikiLayout(fm).render(pages, p, s -> "Max"));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("Seite 2/3")), lines.toString());
+        assertTrue(lines.stream().anyMatch(l -> l.contains("Hallo Max, willkommen!")), lines.toString());
+    }
+
     private int assertLinesExact(List<Markdown.Page> pages, Markdown.Page page) {
-        Component root = new WikiLayout(fm).render(pages, page);
+        return assertLinesExact(pages, page, UnaryOperator.identity());
+    }
+
+    /** Rechnet jede Zeile so nach, wie der Client den Cursor bewegt; liefert die Zeilenzahl. */
+    private int assertLinesExact(List<Markdown.Page> pages, Markdown.Page page, UnaryOperator<String> value) {
+        Component root = new WikiLayout(fm).render(pages, page, value);
         int lineNo = 0;
         for (Component line : root.children()) {
             if (line.equals(Component.newline())) continue;
@@ -288,6 +308,30 @@ class WikiLayoutTest {
         assertTrue(hovers.contains(spans.get(0).hover()), "MiniMessage-Tooltip fehlt am Command");
         assertTrue(hovers.contains(Component.text("/spawn", Markdown.TEXT)), "ohne Tooltip soll der Command selbst erscheinen");
         assertLinesExact(List.of(p), p);
+    }
+
+    /** Paper baut beim Dialog aus jedem URL-Link eine URI; eine ungültige darf nur ihren Klick kosten, nicht die Seite. */
+    @Test
+    void invalidUrlLosesOnlyItsClickNotThePage() {
+        Markdown.Page p = Markdown.parse("x", "[Kaputt](https://shop.example/vip paket) und [Gut](https://shop.example/ok)");
+        List<String> urls = new ArrayList<>();
+        new WikiLayout(fm).render(List.of(p), p).iterable(net.kyori.adventure.text.ComponentIteratorType.DEPTH_FIRST).forEach(c -> {
+            if (c.clickEvent() != null && c.clickEvent().action() == ClickEvent.Action.OPEN_URL) {
+                urls.add(((ClickEvent.Payload.Text) c.clickEvent().payload()).value());
+            }
+        });
+        assertEquals(List.of("https://shop.example/ok"), urls.stream().distinct().toList());
+        assertLinesExact(List.of(p), p);
+    }
+
+    /** Ohne PlaceholderAPI würde Neurendern nichts ändern; mit PAPI muss jede Seite mit Platzhalter pro Spieler gebaut werden. */
+    @Test
+    void onlyPagesWithPlaceholdersSkipTheCacheAndOnlyWithPlaceholderApi() {
+        Markdown.Page fix = Markdown.parse("fix", "Text"), dyn = Markdown.parse("dyn", "Hallo %player_name%");
+        List<Markdown.Page> pages = List.of(fix, dyn);
+        WikiLayout layout = new WikiLayout(fm);
+        assertEquals(java.util.Set.of("fix"), WikiPlugin.prerender(pages, layout, true).keySet());
+        assertEquals(java.util.Set.of("fix", "dyn"), WikiPlugin.prerender(pages, layout, false).keySet());
     }
 
     /** Tabs und Seitenlinks klicken als wikiui:<seiten-id>; genau darauf hört WikiPlugin.onCustomClick. */

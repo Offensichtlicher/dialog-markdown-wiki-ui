@@ -15,6 +15,7 @@ import me.offensichtlicher.wikiui.Markdown.Span;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /**
  * Baut den kompletten Dialog als einen Textblock: jede Zeile ist exakt {@link #WIDTH} breit, damit das zeilenweise
@@ -58,6 +59,15 @@ final class WikiLayout {
         return Key.parseableValue(pageId) ? ClickEvent.custom(Key.key(CLICK_NAMESPACE, pageId)) : null;
     }
 
+    /** null, wenn Adventure die URL ablehnt (Leerzeichen, einzelnes %): sonst nähme ein Tippfehler den ganzen Reload mit. */
+    private static ClickEvent openUrl(String url) {
+        try {
+            return ClickEvent.openUrl(url);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     /** Eine Zeile aus Elementen an absoluten x-Positionen; dazwischen Leerzeichen-Glyphen. */
     private final class Line {
         private final List<Component> parts = new ArrayList<>();
@@ -92,6 +102,11 @@ final class WikiLayout {
     }
 
     Component render(List<Page> pages, Page current) {
+        return render(pages, current, UnaryOperator.identity());
+    }
+
+    /** {@code value} füllt die Platzhalter im Inhalt; {@code current} bleibt das Original, Seitenzahl und aktiver Tab hängen daran. */
+    Component render(List<Page> pages, Page current, UnaryOperator<String> value) {
         List<Line> lines = new ArrayList<>();
         for (int i = 0; i < HEADER_LINES + 1; i++) lines.add(new Line());
 
@@ -107,7 +122,7 @@ final class WikiLayout {
 
         // Rumpf: Rahmen-Zeile, PAD_ROWS Luft, Inhalt, PAD_ROWS Luft, Rahmen-Zeile; Tabs in jeder zweiten Zeile
         List<Line> content = new ArrayList<>();
-        for (Block b : current.blocks()) content.addAll(wrap(b));
+        for (Block b : current.blocks()) content.addAll(wrap(Markdown.resolve(b, value)));
         int rows = Math.max(content.size() + 2 + 2 * PAD_ROWS, pages.size() * 2 + 1);
         int first = lines.size();
         for (int r = 0; r < rows; r++) {
@@ -211,7 +226,7 @@ final class WikiLayout {
         if (s.link() == null) return c;
         String link = s.link();
         // Commands schickt der Client mit den Rechten des Spielers, wie selbst getippt
-        ClickEvent click = Markdown.isCommand(link) ? ClickEvent.runCommand(link) : Markdown.isUrl(link) ? ClickEvent.openUrl(link) : openPage(link);
+        ClickEvent click = Markdown.isCommand(link) ? ClickEvent.runCommand(link) : Markdown.isUrl(link) ? openUrl(link) : openPage(link);
         return c.decorate(TextDecoration.UNDERLINED).clickEvent(click)
                 .hoverEvent(HoverEvent.showText(s.hover() != null ? s.hover() : Component.text(link, Markdown.TEXT)));
     }
