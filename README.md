@@ -74,7 +74,8 @@ umbrochen. Ein ungültiger `order`-Wert sortiert die Seite ans Ende.
 ### Platzhalter
 
 Ist [PlaceholderAPI](https://placeholderapi.com) installiert, werden `%…%`-Platzhalter beim Öffnen für den Spieler
-eingesetzt, der das Wiki ansieht:
+eingesetzt, der das Wiki ansieht. Die Erweiterungen dazu lädt man über PlaceholderAPI nach, für `%player_…%` etwa mit
+`/papi ecloud download Player`.
 
 ```markdown
 Hallo %player_name%, du bist gerade in %player_world%.
@@ -83,7 +84,10 @@ Hallo %player_name%, du bist gerade in %player_world%.
 
 Das gilt im Seitentext und in Link-Zielen mit `http(s)://`. Titel (`tab-title`), Commands, Tooltips und Links auf andere
 Seiten bleiben, wie sie sind. Werte erscheinen ohne Farbe, und Markdown in einem Wert wird nicht ausgewertet: Ein
-Spielername wird also nie zu einem Link. Ohne PlaceholderAPI bleibt der Text unverändert stehen.
+Spielername wird also nie zu einem Link. In Link-Zielen wird der Wert URL-kodiert (`Max Mustermann` →
+`Max%20Mustermann`). Werte über 256 Zeichen werden abgeschnitten. Ohne PlaceholderAPI bleibt der Text unverändert
+stehen. Zeichen, die das Plugin nicht vermessen kann, wie Icons aus anderen Resource Packs oder Emoji, schätzt es. Steht
+so ein Zeichen in einem Wert, kann die Zeile ein paar Pixel verrutschen.
 
 Seiten ohne Platzhalter baut das Plugin einmal pro `/wiki reload`, Seiten mit Platzhaltern bei jedem Öffnen neu. Wie
 schnell das geht, hängt vor allem von den Erweiterungen hinter den Platzhaltern ab.

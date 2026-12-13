@@ -4,6 +4,8 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -52,6 +54,8 @@ final class Markdown {
     static final Pattern PLACEHOLDER = Pattern.compile("%[^%\\s_]+_[^%]*%");
     private static final Pattern COLOR_CODE = Pattern.compile("(?i)[§&](?:#[0-9a-f]{6}|[0-9a-fk-orx])");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
+    /** Ein Wort ohne Leerzeichen bricht WikiLayout zeichenweise um, mit überproportionalem Aufwand: längere Werte werden gekürzt. */
+    private static final int MAX_VALUE = 256;
     private static final Pattern ORDERED = Pattern.compile("^(\\d+)[.)]\\s+(.*)");
     private static final Pattern COMMENT = Pattern.compile("\\s+#.*$");
 
@@ -139,9 +143,11 @@ final class Markdown {
 
     /** Setzt Werte erst nach dem Parsen ein: ein Wert wie "[x](https://…)" bleibt so Text und wird kein Link. */
     static Block resolve(Block block, UnaryOperator<String> value) {
+        // Paper macht aus dem Link beim Dialogbau eine URI: ein wörtliches "%player_name%" oder "Max Mustermann" würfe dort,
+        // die Seite ginge nie auf. Kodiert kann ein Wert außerdem weder Pfad noch Query umschreiben.
+        UnaryOperator<String> urlValue = t -> URLEncoder.encode(clean(value.apply(t)), StandardCharsets.UTF_8).replace("+", "%20");
         List<Span> spans = block.spans().stream().map(s -> new Span(fill(s.text(), value), s.color(), s.bold(),
-                // shortcut: Werte in URLs werden nicht kodiert (Leerzeichen, ?, &); bei Bedarf URLEncoder pro Wert
-                s.link() != null && isUrl(s.link()) ? fill(s.link(), value) : s.link(), s.hover())).toList();
+                s.link() != null && isUrl(s.link()) ? replace(s.link(), urlValue) : s.link(), s.hover())).toList();
         return new Block(block.prefix(), spans);
     }
 
@@ -150,12 +156,18 @@ final class Markdown {
      * Bereinigt wird nur der Wert, damit Autorentext wie "Q&A" heil bleibt.
      */
     static String fill(String text, UnaryOperator<String> value) {
-        return PLACEHOLDER.matcher(text).replaceAll(m -> Matcher.quoteReplacement(clean(value.apply(m.group()))));
+        return replace(text, t -> clean(value.apply(t)));
     }
 
-    /** Werte sind reiner Text: keine Farbcodes, keine Zeilenumbrüche, die das Pixelraster zerreißen. */
+    private static String replace(String text, UnaryOperator<String> value) {
+        return PLACEHOLDER.matcher(text).replaceAll(m -> Matcher.quoteReplacement(value.apply(m.group())));
+    }
+
+    /** Werte sind reiner Text: keine Farbcodes, keine Zeilenumbrüche, die das Pixelraster zerreißen, und begrenzt lang. */
     private static String clean(String value) {
-        return CONTROL.matcher(COLOR_CODE.matcher(value).replaceAll("")).replaceAll(" ");
+        String v = CONTROL.matcher(COLOR_CODE.matcher(value).replaceAll("")).replaceAll(" ");
+        // shortcut: Zeichen, die FontMetrics nicht kennt (Pack-Icons, Emoji), werden wie im Autorentext geschätzt; die Zeile kann dann ein paar Pixel verrutschen
+        return v.codePointCount(0, v.length()) > MAX_VALUE ? v.substring(0, v.offsetByCodePoints(0, MAX_VALUE)) : v;
     }
 
     static boolean isCommand(String link) {
