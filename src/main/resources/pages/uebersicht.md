@@ -8,8 +8,8 @@ order: 1
 Hier findest du alles Wichtige zum Server.
 
 ## Die wichtigsten Befehle
-- /spawn - zurück zum Spawn
-- /home - zu deinem Zuhause
+- [/spawn](/spawn "<green>Teleportiert dich zum Spawn") - zurück zum Spawn
+- [/home](/home "<green>Bringt dich nach Hause</green><newline><gray>Setzen mit /sethome") - zu deinem Zuhause
 - /wiki - dieses Fenster
 
 ## Links

@@ -2,6 +2,8 @@ package me.offensichtlicher.wikiui;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.junit.jupiter.api.Test;
 
@@ -262,6 +264,30 @@ class WikiLayoutTest {
         Markdown.Page p = Markdown.parse("x", "---\norder: zwei\n---\nText");
         assertEquals(Integer.MAX_VALUE, p.order());
         assertEquals(1, p.blocks().size());
+    }
+
+    @Test
+    void commandLinkRunsTheCommandAndShowsTheMiniMessageTooltip() {
+        Markdown.Page p = Markdown.parse("x", "- [Heim](/home Bett \"<green>Zu deinem Bett</green> (kostenlos)\") und [Spawn](/spawn) und [R](regeln.md \"Die Regeln\")");
+        List<Markdown.Span> spans = p.blocks().getFirst().spans();
+        assertEquals("/home Bett", spans.get(0).link()); // keine Seiten-ID, Groß-/Kleinschreibung bleibt
+        assertEquals("/spawn", spans.get(2).link());
+        assertEquals("regeln", spans.get(4).link());
+        assertEquals("Zu deinem Bett (kostenlos)", PlainTextComponentSerializer.plainText().serialize(spans.get(0).hover()));
+        assertEquals(null, spans.get(2).hover());
+
+        List<String> commands = new ArrayList<>();
+        List<Component> hovers = new ArrayList<>();
+        new WikiLayout(fm).render(List.of(p), p).iterable(net.kyori.adventure.text.ComponentIteratorType.DEPTH_FIRST).forEach(c -> {
+            if (c.clickEvent() != null && c.clickEvent().action() == ClickEvent.Action.RUN_COMMAND) {
+                commands.add(((ClickEvent.Payload.Text) c.clickEvent().payload()).value());
+                hovers.add((Component) c.hoverEvent().value());
+            }
+        });
+        assertEquals(List.of("/home Bett", "/spawn"), commands.stream().distinct().toList());
+        assertTrue(hovers.contains(spans.get(0).hover()), "MiniMessage-Tooltip fehlt am Command");
+        assertTrue(hovers.contains(Component.text("/spawn", Markdown.TEXT)), "ohne Tooltip soll der Command selbst erscheinen");
+        assertLinesExact(List.of(p), p);
     }
 
     /** Tabs und Seitenlinks klicken als wikiui:<seiten-id>; genau darauf hört WikiPlugin.onCustomClick. */

@@ -1,6 +1,8 @@
 package me.offensichtlicher.wikiui;
 
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,7 +13,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Das Markdown-Subset der Wiki-Seiten: Front Matter, #/##/###, "- " Listen, "1. " Listen, **fett**, [Text](ziel).
+ * Das Markdown-Subset der Wiki-Seiten: Front Matter, #/##/###, "- " Listen, "1. " Listen, **fett**, [Text](ziel "Tooltip").
+ * Ein Ziel mit führendem "/" ist ein Command, den der Spieler beim Klick selbst ausführt; der Tooltip ist MiniMessage.
  * Jede Zeile der Datei wird eine eigene Zeile im Dialog (kein Zusammenfügen zu Absätzen).
  */
 final class Markdown {
@@ -24,10 +27,14 @@ final class Markdown {
     static final TextColor BULLET = TextColor.color(0xFB923C);
     static final TextColor LINK = TextColor.color(0x00BCFF);
 
-    /** Ein gleich gestaltetes Stück Text; {@code link} ist eine Seiten-ID oder eine http(s)-URL. */
-    record Span(String text, TextColor color, boolean bold, String link) {
+    /** Ein gleich gestaltetes Stück Text; {@code link} ist eine Seiten-ID, eine http(s)-URL oder ein "/command". {@code hover} null = Ziel anzeigen. */
+    record Span(String text, TextColor color, boolean bold, String link, Component hover) {
+        Span(String text, TextColor color, boolean bold) {
+            this(text, color, bold, null, null);
+        }
+
         Span with(String newText) {
-            return new Span(newText, color, bold, link);
+            return new Span(newText, color, bold, link, hover);
         }
     }
 
@@ -38,7 +45,8 @@ final class Markdown {
     record Page(String id, String title, int order, List<Block> blocks) {
     }
 
-    private static final Pattern INLINE = Pattern.compile("\\*\\*(.+?)\\*\\*|\\[(.+?)]\\((.+?)\\)");
+    // shortcut: Ziel darf kein ")" oder '"' enthalten, Tooltip kein '"' (in MiniMessage-Argumenten ' nehmen); reicht für Seiten, URLs und Commands
+    private static final Pattern INLINE = Pattern.compile("\\*\\*(.+?)\\*\\*|\\[(.+?)]\\(([^)\"]+?)(?:\\s+\"([^\"]*)\")?\\)");
     private static final Pattern ORDERED = Pattern.compile("^(\\d+)[.)]\\s+(.*)");
     private static final Pattern COMMENT = Pattern.compile("\\s+#.*$");
 
@@ -67,9 +75,9 @@ final class Markdown {
             else if (l.startsWith("## ")) blocks.add(new Block(null, inline(l.substring(3), H2, true)));
             else if (l.startsWith("# ")) blocks.add(new Block(null, inline(l.substring(2), H1, true)));
             else if (l.startsWith("- ") || l.startsWith("* "))
-                blocks.add(new Block(new Span("› ", BULLET, false, null), inline(l.substring(2), TEXT, false)));
+                blocks.add(new Block(new Span("› ", BULLET, false), inline(l.substring(2), TEXT, false)));
             else if (ordered.matches())
-                blocks.add(new Block(new Span(ordered.group(1) + ". ", BULLET, false, null), inline(ordered.group(2), TEXT, false)));
+                blocks.add(new Block(new Span(ordered.group(1) + ". ", BULLET, false), inline(ordered.group(2), TEXT, false)));
             else blocks.add(new Block(null, inline(l, TEXT, false)));
         }
         String title = meta.getOrDefault("tab-title", id);
@@ -100,21 +108,26 @@ final class Markdown {
         Matcher m = INLINE.matcher(text);
         int last = 0;
         while (m.find()) {
-            if (m.start() > last) out.add(new Span(text.substring(last, m.start()), color, bold, null));
-            if (m.group(1) != null) out.add(new Span(m.group(1), color, true, null));
-            else out.add(new Span(m.group(2), LINK, bold, target(m.group(3))));
+            if (m.start() > last) out.add(new Span(text.substring(last, m.start()), color, bold));
+            if (m.group(1) != null) out.add(new Span(m.group(1), color, true));
+            else out.add(new Span(m.group(2), LINK, bold, target(m.group(3).strip()),
+                    m.group(4) == null ? null : MiniMessage.miniMessage().deserialize(m.group(4)).colorIfAbsent(TEXT)));
             last = m.end();
         }
-        if (last < text.length()) out.add(new Span(text.substring(last), color, bold, null));
+        if (last < text.length()) out.add(new Span(text.substring(last), color, bold));
         return out;
     }
 
-    /** "freunde.md" → Seiten-ID "freunde"; URLs bleiben URLs. */
+    /** "freunde.md" → Seiten-ID "freunde"; URLs und Commands bleiben, wie sie sind. */
     private static String target(String href) {
-        if (isUrl(href)) return href;
+        if (isUrl(href) || isCommand(href)) return href;
         String file = href.substring(href.lastIndexOf('/') + 1);
         String id = pageId(file);
         return id != null ? id : file.toLowerCase(Locale.ROOT);
+    }
+
+    static boolean isCommand(String link) {
+        return link.startsWith("/");
     }
 
     static boolean isUrl(String link) {
