@@ -310,6 +310,20 @@ class WikiLayoutTest {
         assertLinesExact(List.of(p), p);
     }
 
+    /** Paper baut beim Dialog aus jedem URL-Link eine URI; eine ungültige darf nur ihren Klick kosten, nicht die Seite. */
+    @Test
+    void invalidUrlLosesOnlyItsClickNotThePage() {
+        Markdown.Page p = Markdown.parse("x", "[Kaputt](https://shop.example/vip paket) und [Gut](https://shop.example/ok)");
+        List<String> urls = new ArrayList<>();
+        new WikiLayout(fm).render(List.of(p), p).iterable(net.kyori.adventure.text.ComponentIteratorType.DEPTH_FIRST).forEach(c -> {
+            if (c.clickEvent() != null && c.clickEvent().action() == ClickEvent.Action.OPEN_URL) {
+                urls.add(((ClickEvent.Payload.Text) c.clickEvent().payload()).value());
+            }
+        });
+        assertEquals(List.of("https://shop.example/ok"), urls.stream().distinct().toList());
+        assertLinesExact(List.of(p), p);
+    }
+
     /** Tabs und Seitenlinks klicken als wikiui:<seiten-id>; genau darauf hört WikiPlugin.onCustomClick. */
     @Test
     void pageClicksCarryThePageIdAsKey() {

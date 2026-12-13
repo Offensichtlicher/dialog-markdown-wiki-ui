@@ -65,6 +65,7 @@ alle Links, nicht nur für Commands. Ohne Tooltip zeigt der Hover das Ziel selbs
 ```
 
 Im Ziel sind `)` und `"` nicht erlaubt, im Tooltip kein `"`. Für Argumente von MiniMessage-Tags `'` verwenden.
+Eine URL mit Leerzeichen oder einem einzelnen `%` ist ungültig und bleibt ohne Klick; Leerzeichen als `%20` schreiben.
 MiniMessage wirkt nur im Tooltip, nicht im Seitentext, weil das Layout jedes Wort pixelgenau vermisst.
 
 Jede Markdown-Zeile wird eine Zeile im Wiki. Zu lange Zeilen werden umbrochen, aufeinanderfolgende Zeilen aber nicht

@@ -59,6 +59,15 @@ final class WikiLayout {
         return Key.parseableValue(pageId) ? ClickEvent.custom(Key.key(CLICK_NAMESPACE, pageId)) : null;
     }
 
+    /** null, wenn Adventure die URL ablehnt (Leerzeichen, einzelnes %): sonst nähme ein Tippfehler den ganzen Reload mit. */
+    private static ClickEvent openUrl(String url) {
+        try {
+            return ClickEvent.openUrl(url);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     /** Eine Zeile aus Elementen an absoluten x-Positionen; dazwischen Leerzeichen-Glyphen. */
     private final class Line {
         private final List<Component> parts = new ArrayList<>();
@@ -217,7 +226,7 @@ final class WikiLayout {
         if (s.link() == null) return c;
         String link = s.link();
         // Commands schickt der Client mit den Rechten des Spielers, wie selbst getippt
-        ClickEvent click = Markdown.isCommand(link) ? ClickEvent.runCommand(link) : Markdown.isUrl(link) ? ClickEvent.openUrl(link) : openPage(link);
+        ClickEvent click = Markdown.isCommand(link) ? ClickEvent.runCommand(link) : Markdown.isUrl(link) ? openUrl(link) : openPage(link);
         return c.decorate(TextDecoration.UNDERLINED).clickEvent(click)
                 .hoverEvent(HoverEvent.showText(s.hover() != null ? s.hover() : Component.text(link, Markdown.TEXT)));
     }
