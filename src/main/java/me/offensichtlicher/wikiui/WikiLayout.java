@@ -210,8 +210,9 @@ final class WikiLayout {
         TextComponent c = Component.text(s.text(), s.color()).decoration(TextDecoration.BOLD, s.bold());
         if (s.link() == null) return c;
         String link = s.link();
-        ClickEvent click = Markdown.isUrl(link) ? ClickEvent.openUrl(link) : openPage(link);
+        // Commands schickt der Client mit den Rechten des Spielers, wie selbst getippt
+        ClickEvent click = Markdown.isCommand(link) ? ClickEvent.runCommand(link) : Markdown.isUrl(link) ? ClickEvent.openUrl(link) : openPage(link);
         return c.decorate(TextDecoration.UNDERLINED).clickEvent(click)
-                .hoverEvent(HoverEvent.showText(Component.text(link, Markdown.TEXT)));
+                .hoverEvent(HoverEvent.showText(s.hover() != null ? s.hover() : Component.text(link, Markdown.TEXT)));
     }
 }

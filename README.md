@@ -50,6 +50,22 @@ order: 2              # optional, sonst sortiert nach Dateiname
 Text mit **fett** und [Link](andere-seite.md) oder [Discord](https://discord.gg/…)
 ```
 
+### Commands und Tooltips
+
+Ein Link, dessen Ziel mit `/` beginnt, ist ein Command. Klickt der Spieler darauf, führt er ihn aus, als hätte er ihn
+selbst getippt, also mit seinen eigenen Rechten. Der optionale Text in `"…"` hinter dem Ziel ist der Tooltip beim
+Drüberfahren und wird als [MiniMessage](https://docs.papermc.io/adventure/minimessage/format/) gelesen. Das gilt für
+alle Links, nicht nur für Commands. Ohne Tooltip zeigt der Hover das Ziel selbst an.
+
+```markdown
+- [/spawn](/spawn "<green>Teleportiert dich zum Spawn") - zurück zum Spawn
+- [Nach Hause](/home bett "<gold><b>Home</b></gold><newline><gray>Setzen mit /sethome")
+- [Regeln](regeln.md "Bitte zuerst lesen") oder [Discord](https://discord.gg/… "<#5865F2>Unser Discord")
+```
+
+Im Ziel sind `)` und `"` nicht erlaubt, im Tooltip kein `"`. Für Argumente von MiniMessage-Tags `'` verwenden.
+MiniMessage wirkt nur im Tooltip, nicht im Seitentext, weil das Layout jedes Wort pixelgenau vermisst.
+
 Jede Markdown-Zeile wird eine Zeile im Wiki. Zu lange Zeilen werden umbrochen, aufeinanderfolgende Zeilen aber nicht
 zu Absätzen zusammengefügt. Ein einzelnes Wort, das breiter als das Panel ist (z.B. eine lange URL), wird zeichenweise
 umbrochen. Ein ungültiger `order`-Wert sortiert die Seite ans Ende.
