@@ -147,7 +147,7 @@ final class WikiLayout {
 
     /** Kürzt {@code text} von hinten, bis er in {@code max} Pixel passt. */
     private String fit(String text, boolean bold, int max) {
-        while (fm.width(text, bold) > max) text = text.substring(0, text.offsetByCodePoints(text.length(), -1));
+        while (!text.isEmpty() && fm.width(text, bold) > max) text = text.substring(0, text.offsetByCodePoints(text.length(), -1));
         return text;
     }
 
@@ -171,6 +171,24 @@ final class WikiLayout {
                 if (word.isEmpty()) continue;
                 // shortcut: angeklebte Stücke ("[Link](x)." / "un**fett**") brechen einzeln um, ein Punkt kann allein in die nächste Zeile rutschen; bei Bedarf als Gruppe messen
                 int w = fm.width(word, span.bold());
+                int full = TEXT_END - lineStart;
+                if (w > full) { // passt nicht mal in eine leere Zeile (lange URL o.ä.): zeichenweise umbrechen
+                    if (!empty) {
+                        out.add(line);
+                        line = new Line();
+                    }
+                    while (w > full) {
+                        String piece = fit(word, span.bold(), full);
+                        if (piece.isEmpty()) piece = word.substring(0, word.offsetByCodePoints(0, 1)); // ein Zeichen breiter als das Panel
+                        line.put(lineStart, component(span.with(piece)), fm.width(piece, span.bold()));
+                        out.add(line);
+                        line = new Line();
+                        word = word.substring(piece.length());
+                        w = fm.width(word, span.bold());
+                    }
+                    empty = true;
+                    if (word.isEmpty()) continue;
+                }
                 int gap = empty || !spaceBefore ? 0 : fm.width(" ", false);
                 spaceBefore = false;
                 if (!empty && line.cursor + gap + w > TEXT_END) {
@@ -179,7 +197,6 @@ final class WikiLayout {
                     empty = true;
                     gap = 0;
                 }
-                // shortcut: ein einzelnes Wort breiter als das Panel läuft über den Rand; bei Bedarf zeichenweise umbrechen
                 int x = empty ? lineStart : line.cursor + gap;
                 line.put(x, component(span.with(word)), w);
                 empty = false;

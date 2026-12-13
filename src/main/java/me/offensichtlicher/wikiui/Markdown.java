@@ -5,6 +5,7 @@ import net.kyori.adventure.text.format.TextColor;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -72,8 +73,26 @@ final class Markdown {
             else blocks.add(new Block(null, inline(l, TEXT, false)));
         }
         String title = meta.getOrDefault("tab-title", id);
-        int order = meta.containsKey("order") ? Integer.parseInt(meta.get("order")) : Integer.MAX_VALUE;
-        return new Page(id, title, order, blocks);
+        return new Page(id, title, order(meta.get("order")), blocks);
+    }
+
+    /** Ungültiges oder fehlendes "order" sortiert die Seite ans Ende, statt sie wegzuwerfen. */
+    private static int order(String value) {
+        if (value == null) return Integer.MAX_VALUE;
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            return Integer.MAX_VALUE;
+        }
+    }
+
+    /**
+     * Seiten-ID aus dem Dateinamen: nur die Endung ".md" fällt weg ("alt.md.backup.md" → "alt.md.backup"), alles klein.
+     * null, wenn es keine Markdown-Datei ist.
+     */
+    static String pageId(String fileName) {
+        String lower = fileName.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".md") ? lower.substring(0, lower.length() - 3) : null;
     }
 
     private static List<Span> inline(String text, TextColor color, boolean bold) {
@@ -94,7 +113,8 @@ final class Markdown {
     private static String target(String href) {
         if (isUrl(href)) return href;
         String file = href.substring(href.lastIndexOf('/') + 1);
-        return (file.endsWith(".md") ? file.substring(0, file.length() - 3) : file).toLowerCase();
+        String id = pageId(file);
+        return id != null ? id : file.toLowerCase(Locale.ROOT);
     }
 
     static boolean isUrl(String link) {

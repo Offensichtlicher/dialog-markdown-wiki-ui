@@ -32,15 +32,21 @@ java {
 
 paper {
     name = "WikiUI"
-    main = "net.totorix.wikiui.WikiPlugin"
+    main = "me.offensichtlicher.wikiui.WikiPlugin"
     apiVersion = "1.21"
     authors = listOf("Claude")
     description = "Markdown-Wiki als Dialog mit vertikalen Tabs"
     foliaSupported = false
+    permissions {
+        register("wiki.reload") {
+            description = "Erlaubt /wiki reload"
+            default = net.minecrell.pluginyml.bukkit.BukkitPluginDescription.Permission.Default.OP
+        }
+    }
 }
 
 // Das Resource Pack lebt als CraftEngine-Resource "wiki-ui" im Repo und wird vor jedem Start in den Testserver gespiegelt.
-val syncWikiPack by tasks.registering(Sync::class) {
+val syncWikiPack = tasks.register<Sync>("syncWikiPack") {
     from("src/main/craftengine/wiki-ui")
     into(layout.projectDirectory.dir("run/plugins/CraftEngine/resources/wiki-ui"))
 }
