@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,9 +45,28 @@ class WikiLayoutTest {
         assertLinesExact(List.of(p), p);
     }
 
-    /** Rechnet jede Zeile so nach, wie der Client den Cursor bewegt; liefert die Zeilenzahl. */
+    @Test
+    void placeholderValuesChangeWrapAndHeightButNeverTheLineWidth() {
+        Markdown.Page a = Markdown.parse("a", "A"), c = Markdown.parse("c", "C");
+        Markdown.Page p = Markdown.parse("p", "Hallo %player_name%, willkommen!");
+        List<Markdown.Page> pages = List.of(a, p, c);
+        int rowsShort = assertLinesExact(pages, p, s -> "Max");
+        int rowsLong = assertLinesExact(pages, p, s -> "Sehr langer Name ".repeat(30));
+        assertTrue(rowsLong > rowsShort, rowsShort + " vs " + rowsLong);
+        assertLinesExact(pages, p, s -> "");
+        assertLinesExact(pages, p, s -> "X".repeat(200)); // ein Wort breiter als das Panel
+        List<String> lines = plainLines(new WikiLayout(fm).render(pages, p, s -> "Max"));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("Seite 2/3")), lines.toString());
+        assertTrue(lines.stream().anyMatch(l -> l.contains("Hallo Max, willkommen!")), lines.toString());
+    }
+
     private int assertLinesExact(List<Markdown.Page> pages, Markdown.Page page) {
-        Component root = new WikiLayout(fm).render(pages, page);
+        return assertLinesExact(pages, page, UnaryOperator.identity());
+    }
+
+    /** Rechnet jede Zeile so nach, wie der Client den Cursor bewegt; liefert die Zeilenzahl. */
+    private int assertLinesExact(List<Markdown.Page> pages, Markdown.Page page, UnaryOperator<String> value) {
+        Component root = new WikiLayout(fm).render(pages, page, value);
         int lineNo = 0;
         for (Component line : root.children()) {
             if (line.equals(Component.newline())) continue;
