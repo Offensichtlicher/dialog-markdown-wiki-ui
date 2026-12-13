@@ -28,7 +28,7 @@ class WikiLayoutTest {
         List<Markdown.Page> pages = new ArrayList<>();
         try (Stream<Path> files = Files.list(Path.of("src/main/resources/pages"))) {
             for (Path f : files.sorted().toList()) {
-                pages.add(Markdown.parse(f.getFileName().toString().replace(".md", ""), Files.readString(f)));
+                pages.add(Markdown.parse(Markdown.pageId(f.getFileName().toString()), Files.readString(f)));
             }
         }
         for (Markdown.Page page : pages) {
@@ -225,6 +225,43 @@ class WikiLayoutTest {
         assertEquals(3, p.blocks().size());
         assertEquals("regeln", p.blocks().get(1).spans().get(1).link());
         assertEquals("2. ", p.blocks().get(2).prefix().text());
+    }
+
+    @Test
+    void wordWiderThanThePanelIsBrokenInsteadOfOverflowing() {
+        String url = "https://example.com/" + "ein-sehr-langer-pfad/".repeat(12);
+        Markdown.Page p = Markdown.parse("x", "- Link: [" + url + "](" + url + ") Ende\n" + "W".repeat(200));
+        Component root = new WikiLayout(fm).render(List.of(p), p);
+        assertLinesExact(List.of(p), p);
+        for (Component line : root.children()) {
+            int cursor = 0;
+            for (Component part : line.children()) {
+                String text = ((TextComponent) part).content();
+                boolean bold = part.style().decoration(TextDecoration.BOLD) == TextDecoration.State.TRUE;
+                for (int cp : text.codePoints().toArray()) cursor += fm.advance(part.style().font(), cp, bold);
+                if (part.style().font() == null && !text.isEmpty()) {
+                    assertTrue(cursor <= WikiLayout.TEXT_END, "Text endet bei " + cursor + ", Panel bei " + WikiLayout.TEXT_END + ": " + text);
+                }
+            }
+        }
+        String all = String.join("", plainLines(root)).replace(" ", "");
+        assertTrue(all.contains(url.replace(" ", "")), "URL ging beim Umbrechen verloren");
+        assertTrue(all.contains("W".repeat(200)), "Wort ging beim Umbrechen verloren");
+    }
+
+    @Test
+    void pageIdDropsOnlyTheMarkdownSuffix() {
+        assertEquals("alt.md.backup", Markdown.pageId("Alt.md.backup.md"));
+        assertEquals("regeln", Markdown.pageId("Regeln.MD"));
+        assertEquals(null, Markdown.pageId("notizen.txt"));
+        assertEquals("freunde", Markdown.parse("x", "[F](Freunde.md)").blocks().getFirst().spans().getFirst().link());
+    }
+
+    @Test
+    void invalidOrderSortsThePageLastInsteadOfDroppingIt() {
+        Markdown.Page p = Markdown.parse("x", "---\norder: zwei\n---\nText");
+        assertEquals(Integer.MAX_VALUE, p.order());
+        assertEquals(1, p.blocks().size());
     }
 
     /** Tabs und Seitenlinks klicken als wikiui:<seiten-id>; genau darauf hört WikiPlugin.onCustomClick. */

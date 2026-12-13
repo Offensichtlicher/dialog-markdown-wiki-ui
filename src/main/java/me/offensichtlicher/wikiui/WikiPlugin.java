@@ -1,6 +1,7 @@
 package me.offensichtlicher.wikiui;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.connection.PlayerGameConnection;
 import io.papermc.paper.dialog.Dialog;
@@ -16,6 +17,7 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import me.offensichtlicher.wikiui.Markdown.Page;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -27,9 +29,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 public final class WikiPlugin extends JavaPlugin implements Listener {
@@ -51,7 +55,7 @@ public final class WikiPlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> event.registrar().register(
                 Commands.literal("wiki")
-                        .executes(ctx -> open(ctx.getSource().getExecutor(), null))
+                        .executes(ctx -> openFor(ctx.getSource(), null))
                         .then(Commands.literal("reload")
                                 .requires(s -> s.getSender().hasPermission("wiki.reload"))
                                 .executes(ctx -> {
@@ -69,7 +73,7 @@ public final class WikiPlugin extends JavaPlugin implements Listener {
                                     rendered.keySet().forEach(b::suggest);
                                     return b.buildFuture();
                                 })
-                                .executes(ctx -> open(ctx.getSource().getExecutor(), StringArgumentType.getString(ctx, "seite"))))
+                                .executes(ctx -> openFor(ctx.getSource(), StringArgumentType.getString(ctx, "seite"))))
                         .build(),
                 "Öffnet das Wiki"));
     }
@@ -81,11 +85,18 @@ public final class WikiPlugin extends JavaPlugin implements Listener {
             fm = new FontMetrics(widths, packAssets);
         }
         List<Page> loaded = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
         try (Stream<Path> files = Files.list(getDataPath().resolve("pages"))) {
-            for (Path f : files.filter(f -> f.toString().endsWith(".md")).toList()) {
-                String id = f.getFileName().toString().replace(".md", "").toLowerCase();
+            // sortiert, damit bei doppelten IDs ("Regeln.md" und "regeln.md") immer dieselbe Datei gewinnt
+            for (Path f : files.sorted().toList()) {
+                String id = Markdown.pageId(f.getFileName().toString());
+                if (id == null || !Files.isRegularFile(f)) continue;
                 if (!Key.parseableValue(id)) { // die ID reist als Key im Klick (WikiLayout.CLICK_NAMESPACE)
                     getSLF4JLogger().warn("Seite {} übersprungen: Dateiname nur aus a-z 0-9 _ - . erlaubt", f.getFileName());
+                    continue;
+                }
+                if (!seen.add(id)) { // sonst zwei Tabs, aber nur eine Seite in der Map
+                    getSLF4JLogger().warn("Seite {} übersprungen: Seiten-ID \"{}\" gibt es schon", f.getFileName(), id);
                     continue;
                 }
                 try {
@@ -108,6 +119,15 @@ public final class WikiPlugin extends JavaPlugin implements Listener {
         if (!(event.getCommonConnection() instanceof PlayerGameConnection game)) return;
         String pageId = event.getIdentifier().value();
         getServer().getScheduler().runTask(this, () -> open(game.getPlayer(), pageId)); // Event kann vom Netzwerk-Thread kommen
+    }
+
+    /** Dialoge kann nur ein Spieler sehen; die Konsole bekommt einen Hinweis statt stillem Nichtstun. */
+    private int openFor(CommandSourceStack source, String pageId) {
+        if (!(source.getExecutor() instanceof Player player)) {
+            source.getSender().sendMessage(Component.text("/wiki kann nur ein Spieler öffnen.", NamedTextColor.RED));
+            return 0;
+        }
+        return open(player, pageId);
     }
 
     private int open(Audience viewer, String pageId) {

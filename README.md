@@ -32,7 +32,9 @@ Seite rechts. Die Seiten sind Markdown-Dateien im Plugin-Ordner.
 ## Seiten schreiben
 
 Der Dateiname ist die Seiten-ID, die in Links und in `/wiki <seite>` verwendet wird. Erlaubt sind `a-z 0-9 _ - .`;
-Großbuchstaben werden kleingeschrieben, andere Namen überspringt das Plugin.
+Großbuchstaben werden kleingeschrieben, andere Namen überspringt das Plugin. Ergeben zwei Dateien dieselbe ID
+(`Regeln.md` und `regeln.md`), wird nur die erste geladen und die zweite im Log gemeldet. Eine Seite `reload.md` lässt
+sich nicht über `/wiki reload` öffnen, weil das der Befehl zum Neuladen ist; über Tabs und Links geht sie trotzdem.
 
 ```markdown
 ---
@@ -49,7 +51,8 @@ Text mit **fett** und [Link](andere-seite.md) oder [Discord](https://discord.gg/
 ```
 
 Jede Markdown-Zeile wird eine Zeile im Wiki. Zu lange Zeilen werden umbrochen, aufeinanderfolgende Zeilen aber nicht
-zu Absätzen zusammengefügt.
+zu Absätzen zusammengefügt. Ein einzelnes Wort, das breiter als das Panel ist (z.B. eine lange URL), wird zeichenweise
+umbrochen. Ein ungültiger `order`-Wert sortiert die Seite ans Ende.
 
 
 ## Entwicklung
