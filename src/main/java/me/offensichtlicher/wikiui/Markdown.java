@@ -1,6 +1,7 @@
 package me.offensichtlicher.wikiui;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 
@@ -18,6 +19,8 @@ import java.util.regex.Pattern;
 /**
  * Das Markdown-Subset der Wiki-Seiten: Front Matter, #/##/###, "- " Listen, "1. " Listen, **fett**, [Text](ziel "Tooltip").
  * Ein Ziel mit führendem "/" ist ein Command, den der Spieler beim Klick selbst ausführt; der Tooltip ist MiniMessage.
+ * Farben wie in MiniMessage: {@code <#ff8800>…</#ff8800>} oder {@code <red>…</red>}, auch mit {@code </>} oder offen bis
+ * zum Zeilenende. Nur Farben, weil andere Tags die Breite ändern, die WikiLayout pixelgenau misst.
  * Jede Zeile der Datei wird eine eigene Zeile im Dialog (kein Zusammenfügen zu Absätzen).
  */
 final class Markdown {
@@ -49,7 +52,9 @@ final class Markdown {
     }
 
     // shortcut: Ziel darf kein ")" oder '"' enthalten, Tooltip kein '"' (in MiniMessage-Argumenten ' nehmen); reicht für Seiten, URLs und Commands
-    private static final Pattern INLINE = Pattern.compile("\\*\\*(.+?)\\*\\*|\\[(.+?)]\\(([^)\"]+?)(?:\\s+\"([^\"]*)\")?\\)");
+    // shortcut: "</>" schließt die äußere statt der innersten Farbe; wer verschachtelt, schließt mit "</red>" o. ä.
+    private static final Pattern INLINE = Pattern.compile("\\*\\*(.+?)\\*\\*|\\[(.+?)]\\(([^)\"]+?)(?:\\s+\"([^\"]*)\")?\\)"
+            + "|(?i:<(#\\p{XDigit}{6}|" + String.join("|", NamedTextColor.NAMES.keys()) + ")>(.*?)(?:</\\5>|</>|$))");
     /** Ein PlaceholderAPI-Platzhalter nach PAPIs eigener Regel: kein Leerzeichen vor dem ersten "_" ("50% bis 100%" ist keiner). */
     static final Pattern PLACEHOLDER = Pattern.compile("%[^%\\s_]+_[^%]*%");
     private static final Pattern COLOR_CODE = Pattern.compile("(?i)[§&](?:#[0-9a-f]{6}|[0-9a-fk-orx])");
@@ -123,13 +128,18 @@ final class Markdown {
         int last = 0;
         while (m.find()) {
             if (m.start() > last) out.add(new Span(text.substring(last, m.start()), color, bold));
-            if (m.group(1) != null) out.add(new Span(m.group(1), color, true));
+            if (m.group(1) != null) out.addAll(inline(m.group(1), color, true));
+            else if (m.group(5) != null) out.addAll(inline(m.group(6), color(m.group(5)), bold));
             else out.add(new Span(m.group(2), LINK, bold, target(m.group(3).strip()),
                     m.group(4) == null ? null : MiniMessage.miniMessage().deserialize(m.group(4)).colorIfAbsent(TEXT)));
             last = m.end();
         }
         if (last < text.length()) out.add(new Span(text.substring(last), color, bold));
         return out;
+    }
+
+    private static TextColor color(String tag) {
+        return tag.startsWith("#") ? TextColor.fromHexString(tag) : NamedTextColor.NAMES.value(tag.toLowerCase(Locale.ROOT));
     }
 
     /** "freunde.md" → Seiten-ID "freunde"; URLs und Commands bleiben, wie sie sind. */

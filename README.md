@@ -66,11 +66,27 @@ alle Links, nicht nur für Commands. Ohne Tooltip zeigt der Hover das Ziel selbs
 
 Im Ziel sind `)` und `"` nicht erlaubt, im Tooltip kein `"`. Für Argumente von MiniMessage-Tags `'` verwenden.
 Eine URL mit Leerzeichen oder einem einzelnen `%` ist ungültig und bleibt ohne Klick; Leerzeichen als `%20` schreiben.
-MiniMessage wirkt nur im Tooltip, nicht im Seitentext, weil das Layout jedes Wort pixelgenau vermisst.
+Im Seitentext wirken von MiniMessage nur die Farben (siehe [Farben](#farben)), weil das Layout jedes Wort pixelgenau
+vermisst und andere Tags die Breite ändern würden.
 
 Jede Markdown-Zeile wird eine Zeile im Wiki. Zu lange Zeilen werden umbrochen, aufeinanderfolgende Zeilen aber nicht
 zu Absätzen zusammengefügt. Ein einzelnes Wort, das breiter als das Panel ist (z.B. eine lange URL), wird zeichenweise
 umbrochen. Ein ungültiger `order`-Wert sortiert die Seite ans Ende.
+
+### Farben
+
+Text lässt sich wie in [MiniMessage](https://docs.papermc.io/adventure/minimessage/format/) einfärben, mit Hex-Farben
+oder den benannten Farben (`red`, `gold`, `dark_aqua`, …). Geschlossen wird mit dem passenden Endtag, mit `</>` oder gar
+nicht: dann gilt die Farbe bis zum Ende der Zeile. Fett und Links funktionieren auch in farbigem Text, Links behalten
+aber ihre Linkfarbe. Andere MiniMessage-Tags wie `<b>` oder `<gradient>` bleiben im Seitentext stehen, wie sie sind.
+
+```markdown
+## <#22c55e>Grüne Überschrift
+Text mit <#ff8800>orangem</#ff8800> und <red>rotem **fettem**</red> Teil.
+<gray>Die ganze Zeile ist grau.
+```
+
+Bei verschachtelten Farben die innere mit ihrem Namen schließen (`</red>`): `</>` schließt die äußere.
 
 ### Platzhalter
 
