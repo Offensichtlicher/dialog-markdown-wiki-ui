@@ -1,5 +1,7 @@
 package me.offensichtlicher.wikiui;
 
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
@@ -97,5 +99,39 @@ class MarkdownTest {
         assertEquals("Kanal #1", p.title());
         assertEquals(2, p.order());
         assertEquals("Regeln", Markdown.parse("x", "---\ntab-title: Regeln # Kommentar\n---\n").title());
+    }
+
+    /** Farbtags verschwinden aus dem Text, damit WikiLayout die Breite wie ohne Farbe misst. */
+    @Test
+    void colorTagsColorTextWithoutChangingIt() {
+        List<Markdown.Span> s = spans("a <#FF8800>b</#ff8800> c");
+        assertEquals(List.of("a ", "b", " c"), s.stream().map(Markdown.Span::text).toList());
+        assertEquals(TextColor.color(0xFF8800), s.get(1).color());
+        assertEquals(Markdown.TEXT, s.get(2).color());
+
+        s = spans("<red>x **y** [z](regeln.md)"); // offen bis zum Zeilenende
+        assertEquals(NamedTextColor.RED, s.get(0).color());
+        assertEquals(NamedTextColor.RED, s.get(1).color());
+        assertTrue(s.get(1).bold());
+        assertEquals(Markdown.LINK, s.get(3).color());
+
+        s = spans("<gold>a <red>b</red> c</gold> **<aqua>d</>**");
+        assertEquals(List.of(NamedTextColor.GOLD, NamedTextColor.RED, NamedTextColor.GOLD, Markdown.TEXT, NamedTextColor.AQUA),
+                s.stream().map(Markdown.Span::color).toList());
+        assertTrue(s.get(4).bold());
+
+        assertEquals("<b>nein</b> <foo> <#12345>", spans("<b>nein</b> <foo> <#12345>").getFirst().text());
+        assertEquals(Markdown.H1, Markdown.parse("x", "# Kopf").blocks().getFirst().spans().getFirst().color());
+    }
+
+    @Test
+    void valuesCannotAddColors() {
+        Markdown.Block b = Markdown.resolve(Markdown.parse("x", "%a_b%").blocks().getFirst(), v -> "<red>x");
+        assertEquals("<red>x", b.spans().getFirst().text());
+        assertEquals(Markdown.TEXT, b.spans().getFirst().color());
+    }
+
+    private static List<Markdown.Span> spans(String line) {
+        return Markdown.parse("x", line).blocks().getFirst().spans();
     }
 }

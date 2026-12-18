@@ -5,7 +5,7 @@ order: 1
 
 # Willkommen im Wiki
 
-Hier findest du alles Wichtige zum Server.
+Hier findest du <#fdba74>alles Wichtige</#fdba74> zum Server.
 
 ## Die wichtigsten Befehle
 - [/spawn](/spawn "<green>Teleportiert dich zum Spawn") - zurück zum Spawn
