@@ -41,6 +41,7 @@ sich nicht über `/wiki reload` öffnen, weil das der Befehl zum Neuladen ist; �
 ---
 tab-title: Freunde
 order: 2              # optional, sonst sortiert nach Dateiname
+parent: uebersicht.md # optional, macht die Seite zur Unterseite (siehe unten)
 ---
 
 # Überschrift 1
@@ -50,6 +51,24 @@ order: 2              # optional, sonst sortiert nach Dateiname
 1. nummeriert
 Text mit **fett** und [Link](andere-seite.md) oder [Discord](https://discord.gg/…)
 ```
+
+### Unterseiten
+
+Steht im Kopf `parent: uebersicht.md`, bekommt die Seite keinen eigenen Tab, sondern gehört als Unterseite zu
+`uebersicht.md`. So lässt sich langer Inhalt in kleine Abschnitte gliedern, und die Links darauf stehen gesammelt auf
+der zentralen Seite. Beim Lesen einer Unterseite bleibt der Tab der Elternseite markiert, „Seite x/y“ zählt nur Tabs.
+Erreichbar ist eine Unterseite über Links und über `/wiki <seite>`; einen Zurück-Link schreibt man selbst, etwa
+`[← Übersicht](uebersicht.md)`. Unterseiten dürfen selbst wieder Unterseiten haben. Gibt es die Elternseite nicht, meldet
+das Plugin das im Log und zeigt die Seite als normalen Tab.
+
+```markdown
+---
+tab-title: Experten-Skills
+parent: uebersicht.md
+---
+```
+
+Tab-Titel bis zur Breite von „Experten-Skills“ passen ganz hinein, längere werden hinten abgeschnitten.
 
 ### Commands und Tooltips
 

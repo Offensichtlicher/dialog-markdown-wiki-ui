@@ -236,6 +236,7 @@ class WikiLayoutTest {
                 ---
                 tab-title: Freunde   # Kommentar
                 order: 2              # optional
+                parent: Uebersicht.md
                 ---\s
 
                 # Titel
@@ -244,6 +245,8 @@ class WikiLayoutTest {
                 """);
         assertEquals("Freunde", p.title());
         assertEquals(2, p.order());
+        assertEquals("uebersicht", p.parent());
+        assertEquals(null, Markdown.parse("x", "Text").parent());
         assertEquals(3, p.blocks().size());
         assertEquals("regeln", p.blocks().get(1).spans().get(1).link());
         assertEquals("2. ", p.blocks().get(2).prefix().text());
@@ -345,5 +348,31 @@ class WikiLayoutTest {
             }
         });
         assertTrue(clicks.containsAll(List.of("wikiui:a", "wikiui:b")) && clicks.stream().allMatch(k -> k.equals("wikiui:a") || k.equals("wikiui:b")), clicks.toString());
+    }
+
+    /** Unterseiten haben keinen Tab; beim Lesen bleibt der Tab der Elternseite aktiv und die Seitenzahl ist die der Elternseite. */
+    @Test
+    void subPageHasNoTabAndKeepsTheParentTabActive() {
+        Markdown.Page a = Markdown.parse("a", "---\ntab-title: Experten-Skills\n---\nSiehe [Teil](sub.md)");
+        Markdown.Page sub = Markdown.parse("sub", "---\ntab-title: Unterteil\nparent: a.md\n---\nText");
+        Markdown.Page subsub = Markdown.parse("subsub", "---\nparent: sub.md\n---\nText");
+        Markdown.Page lost = Markdown.parse("lost", "---\ntab-title: Verirrt\nparent: gibts-nicht.md\n---\nText");
+        List<Markdown.Page> pages = List.of(sub, a, subsub, lost);
+        assertEquals(List.of(a, lost), WikiLayout.tabs(pages));
+
+        List<String> onA = plainLines(new WikiLayout(fm).render(pages, a));
+        assertTrue(onA.stream().noneMatch(l -> l.contains("Unterteil")), onA.toString());
+        assertEquals(2, onA.stream().filter(l -> l.contains("Experten-Skills")).count(), "Kopf + ungekürztes Tab-Label: " + onA);
+        assertTrue(onA.stream().anyMatch(l -> l.contains("Seite 1/2")), onA.toString());
+
+        for (Markdown.Page p : List.of(sub, subsub)) {
+            assertLinesExact(pages, p);
+            assertTrue(plainLines(new WikiLayout(fm).render(pages, p)).stream().anyMatch(l -> l.contains("Seite 1/2")));
+            List<Component> activeLabels = new ArrayList<>();
+            new WikiLayout(fm).render(pages, p).iterable(net.kyori.adventure.text.ComponentIteratorType.DEPTH_FIRST).forEach(c -> {
+                if (c instanceof TextComponent t && t.content().equals("Experten-Skills") && Markdown.H1.equals(c.color())) activeLabels.add(c);
+            });
+            assertEquals(1, activeLabels.size(), "Tab der Elternseite nicht aktiv auf " + p.id());
+        }
     }
 }

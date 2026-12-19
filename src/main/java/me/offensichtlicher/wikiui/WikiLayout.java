@@ -32,14 +32,15 @@ final class WikiLayout {
     private static final int HEADER_LINES = 6;      // ui/header: 51 px ab y 1, Titel in Zeile 2, "Wiki" in Zeile 3 (tools/gen_assets.py)
     private static final int HEADER_TEXT_X = FRAME + PAD;
     private static final int HEADER_TEXT_END = WIDTH - 1 - FRAME - PAD + 1; // Advance-Ende des letzten Zeichens
-    static final int PANEL_X = 134;                 // rechtes Inhaltspanel
-    private static final int PANEL_WIDTH = 256;
+    private static final int TAB_WIDTH = 94;        // = tools/gen_assets.py; Label-Platz 77 px, genau "Experten-Skills"
+    static final int PANEL_X = TAB_WIDTH + 6;       // rechtes Inhaltspanel
+    private static final int PANEL_WIDTH = WIDTH - 1 - PANEL_X; // = tools/gen_assets.py, endet wie der Kopf bei x 390
     static final int TEXT_X = PANEL_X + FRAME + PAD;
     static final int TEXT_END = PANEL_X + PANEL_WIDTH - FRAME - PAD + 1;
     /** Leere Panelzeilen über und unter dem Text; mit den verschobenen Rahmen-Glyphen ergibt das genau {@link #PAD}. */
     private static final int PAD_ROWS = 1;
     static final int SLICE = 128;                   // Streifenbreite aus tools/gen_assets.py (Client-Font-Atlas fasst max. 256 px)
-    private static final int TAB_WIDTH = 128, TAB_LABEL_X = 1 + PAD; // 1 px Kontur, dann PAD
+    private static final int TAB_LABEL_X = 1 + PAD; // 1 px Kontur, dann PAD
     private static final int TAB_LABEL_MAX = TAB_WIDTH - 1 - PAD - TAB_LABEL_X + 1;
 
     private static final TextColor UNTINTED = NamedTextColor.WHITE; // Rahmen-Texturen sind farbig, nicht einfärben
@@ -101,12 +102,30 @@ final class WikiLayout {
         return amount == 0 ? Component.empty() : Component.text(fm.space(amount)).font(Key.key("wiki", "ui"));
     }
 
+    /** Seiten mit eigenem Tab: ohne parent, oder mit einem parent, den es nicht gibt (ein Tippfehler versteckt die Seite nicht). */
+    static List<Page> tabs(List<Page> pages) {
+        return pages.stream().filter(p -> p.parent() == null || pages.stream().noneMatch(q -> q.id().equals(p.parent()))).toList();
+    }
+
+    /** Der Tab, unter dem {@code page} hängt: läuft die parent-Kette hoch. */
+    private static Page tabOf(List<Page> tabs, List<Page> pages, Page page) {
+        // shortcut: Zyklen (a → b → a) enden nach pages.size() Schritten ohne Tab; melden, falls das jemand baut
+        for (int i = 0; page != null && i <= pages.size(); i++) {
+            if (tabs.contains(page)) return page;
+            String parent = page.parent();
+            page = pages.stream().filter(p -> p.id().equals(parent)).findFirst().orElse(null);
+        }
+        return null;
+    }
+
     Component render(List<Page> pages, Page current) {
         return render(pages, current, UnaryOperator.identity());
     }
 
     /** {@code value} füllt die Platzhalter im Inhalt; {@code current} bleibt das Original, Seitenzahl und aktiver Tab hängen daran. */
     Component render(List<Page> pages, Page current, UnaryOperator<String> value) {
+        List<Page> tabs = tabs(pages);
+        Page active = tabOf(tabs, pages, current);
         List<Line> lines = new ArrayList<>();
         for (int i = 0; i < HEADER_LINES + 1; i++) lines.add(new Line());
 
@@ -115,7 +134,7 @@ final class WikiLayout {
         int titleX = HEADER_TEXT_X;
         String title = fit(current.title(), true, HEADER_TEXT_END - titleX);
         lines.get(2).put(titleX, Component.text(title, Markdown.H1, TextDecoration.BOLD), fm.width(title, true));
-        String pageNo = "Seite " + (pages.indexOf(current) + 1) + "/" + pages.size();
+        String pageNo = "Seite " + (tabs.indexOf(active) + 1) + "/" + tabs.size();
         lines.get(3).put(titleX, Component.text("Wiki", Markdown.H2), fm.width("Wiki", false));
         int pageNoWidth = fm.width(pageNo, false);
         lines.get(3).put(HEADER_TEXT_END - pageNoWidth, Component.text(pageNo, Markdown.TEXT), pageNoWidth);
@@ -123,13 +142,13 @@ final class WikiLayout {
         // Rumpf: Rahmen-Zeile, PAD_ROWS Luft, Inhalt, PAD_ROWS Luft, Rahmen-Zeile; Tabs in jeder zweiten Zeile
         List<Line> content = new ArrayList<>();
         for (Block b : current.blocks()) content.addAll(wrap(Markdown.resolve(b, value)));
-        int rows = Math.max(content.size() + 2 + 2 * PAD_ROWS, pages.size() * 2 + 1);
+        int rows = Math.max(content.size() + 2 + 2 * PAD_ROWS, tabs.size() * 2 + 1);
         int first = lines.size();
         for (int r = 0; r < rows; r++) {
             Line line = new Line();
             String bg = r == 0 ? "ui/body_top" : r == rows - 1 ? "ui/body_bottom" : "ui/body_mid";
             int tab = (r - 1) / 2;
-            if (r % 2 == 1 && tab < pages.size()) tab(line, pages.get(tab), pages.get(tab) == current);
+            if (r % 2 == 1 && tab < tabs.size()) tab(line, tabs.get(tab), tabs.get(tab) == active);
             line.glyph(PANEL_X, bg, UNTINTED, null);
             lines.add(line);
         }

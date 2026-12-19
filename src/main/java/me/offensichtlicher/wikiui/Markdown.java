@@ -17,7 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Das Markdown-Subset der Wiki-Seiten: Front Matter, #/##/###, "- " Listen, "1. " Listen, **fett**, [Text](ziel "Tooltip").
+ * Das Markdown-Subset der Wiki-Seiten: Front Matter (tab-title, order, parent), #/##/###, "- " Listen, "1. " Listen, **fett**, [Text](ziel "Tooltip").
  * Ein Ziel mit führendem "/" ist ein Command, den der Spieler beim Klick selbst ausführt; der Tooltip ist MiniMessage.
  * Farben wie in MiniMessage: {@code <#ff8800>…</#ff8800>} oder {@code <red>…</red>}, auch mit {@code </>} oder offen bis
  * zum Zeilenende. Nur Farben, weil andere Tags die Breite ändern, die WikiLayout pixelgenau misst.
@@ -48,7 +48,8 @@ final class Markdown {
     record Block(Span prefix, List<Span> spans) {
     }
 
-    record Page(String id, String title, int order, List<Block> blocks) {
+    /** {@code parent}: Seiten-ID der Elternseite oder null; Unterseiten bekommen keinen eigenen Tab. */
+    record Page(String id, String title, int order, String parent, List<Block> blocks) {
     }
 
     // shortcut: Ziel darf kein ")" oder '"' enthalten, Tooltip kein '"' (in MiniMessage-Argumenten ' nehmen); reicht für Seiten, URLs und Commands
@@ -100,7 +101,8 @@ final class Markdown {
             else blocks.add(new Block(null, inline(l, TEXT, false)));
         }
         String title = meta.getOrDefault("tab-title", id);
-        return new Page(id, title, order(meta.get("order")), blocks);
+        String parent = meta.get("parent");
+        return new Page(id, title, order(meta.get("order")), parent == null || parent.isBlank() ? null : target(parent), blocks);
     }
 
     /** Ungültiges oder fehlendes "order" sortiert die Seite ans Ende, statt sie wegzuwerfen. */

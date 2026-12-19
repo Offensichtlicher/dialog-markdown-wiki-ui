@@ -113,6 +113,11 @@ public final class WikiPlugin extends JavaPlugin implements Listener {
             }
         }
         loaded.sort(Comparator.comparingInt(Page::order).thenComparing(Page::id));
+        for (Page p : loaded) {
+            if (p.parent() != null && loaded.stream().noneMatch(q -> q.id().equals(p.parent()))) {
+                getSLF4JLogger().warn("Seite {}: parent \"{}\" gibt es nicht, sie bekommt einen eigenen Tab", p.id(), p.parent());
+            }
+        }
         WikiLayout layout = new WikiLayout(fm);
         boolean papi = getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
         wiki = new Wiki(List.copyOf(loaded), layout, prerender(loaded, layout, papi));
@@ -150,7 +155,8 @@ public final class WikiPlugin extends JavaPlugin implements Listener {
             viewer.sendMessage(Component.text("Das Wiki ist gerade nicht verfügbar.", NamedTextColor.RED));
             return 0;
         }
-        String id = pageId == null ? w.pages().getFirst().id() : pageId.toLowerCase(Locale.ROOT);
+        List<Page> tabs = WikiLayout.tabs(w.pages()); // Unterseiten haben keinen Tab und sind nie die Startseite
+        String id = pageId != null ? pageId.toLowerCase(Locale.ROOT) : (tabs.isEmpty() ? w.pages() : tabs).getFirst().id();
         Page page = w.pages().stream().filter(p -> p.id().equals(id)).findFirst().orElse(null);
         if (page == null) {
             viewer.sendMessage(Component.text("Unbekannte Wiki-Seite: " + pageId, NamedTextColor.RED));
